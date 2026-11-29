@@ -40,6 +40,9 @@ final class WirelessDebug {
         public void onReceive(Context context, Intent intent) {
             if (context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("auto_wireless", true))
                 enable(context);
+            // Auto-apply after a reboot (it retries until Wireless debugging is back up). Only after full boot,
+            // when the app's settings storage is unlocked.
+            if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) AutoApply.start(context);
         }
     }
 }

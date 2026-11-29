@@ -29,6 +29,8 @@ These are Meta's documented system properties
 
 **Profiles (backup and sharing):** *Profiles → Back up all my settings* makes a code you can copy and keep or send; *Restore from a code* brings settings back. *Share settings* on a game's screen makes a code for just that game. Codes are checked on import, so only the same safe settings the app allows can be applied.
 
+**Auto-apply from the Quest library (optional, off by default):** tick it on the main screen, and when you open a tuned game from the normal Quest library — not through VRTune — its saved settings are set as the game starts. Opening an untuned VR game clears VRTune's settings, so tuning never carries over between games. It only wakes up when an app starts, shows an ongoing notification while on, and turns itself back on after a reboot. Best-effort: a game that reads settings in its first instant can still miss them, so Apply & Launch stays the surest way.
+
 **Light on the headset:** when you're not using VRTune and no report is recording, it closes its connection to the headset after a minute and reconnects by itself when you use it again.
 
 **Updates:** VRTune checks this repo's Releases twice a day (or tap **Updates**). It downloads the new APK and opens the installer, and your profiles are kept.

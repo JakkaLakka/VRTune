@@ -108,6 +108,25 @@ final class TlsAdb extends AbsAdbConnectionManager implements AdbShell {
     }
 
     @Override
+    public void stream(String command, LineListener listener) throws IOException {
+        try (AdbStream stream = openStream("shell:" + command);
+             java.io.BufferedReader r = new java.io.BufferedReader(
+                     new java.io.InputStreamReader(stream.openInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (!listener.onLine(line.trim())) return;
+            }
+        } catch (IOException e) {
+            // The library reports a normal end of stream as "Stream closed"; treat that as finished.
+            if (String.valueOf(e.getMessage()).contains("Stream closed")) return;
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted");
+        }
+    }
+
+    @Override
     public boolean isOpen() {
         return isConnected();
     }

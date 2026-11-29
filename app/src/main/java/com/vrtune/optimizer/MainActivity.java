@@ -91,6 +91,27 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams cbp = Ui.wrap(this, 0);
         cbp.setMarginStart(Ui.dp(this, 16));
         filters.addView(vrOnly, cbp);
+        CheckBox autoApply = new CheckBox(this);
+        autoApply.setText("Auto-apply from Quest library");
+        autoApply.setTextColor(Ui.color(this, R.color.text));
+        autoApply.setChecked(AutoApply.isEnabled(this));
+        autoApply.setOnCheckedChangeListener((v, on) -> {
+            AutoApply.setEnabled(this, on);
+            if (on && !prefs.getBoolean("seen_auto_apply", false)) {
+                prefs.edit().putBoolean("seen_auto_apply", true).apply();
+                Ui.info(this, "Auto-apply is on",
+                        "When you open a tuned game from the normal Quest library, VRTune now sets that game's saved "
+                                + "settings as it starts. Opening an untuned VR game clears them, so tuning never carries "
+                                + "over between games.\n\n"
+                                + "It only wakes up when an app starts, so it uses almost nothing, and you'll see a "
+                                + "\"VRTune · Auto-apply is on\" notification while it's on.\n\n"
+                                + "Apply & Launch is still the surest way: a few games read their settings very early, "
+                                + "before Auto-apply can set them.");
+            }
+        });
+        LinearLayout.LayoutParams ap = Ui.wrap(this, 0);
+        ap.setMarginStart(Ui.dp(this, 16));
+        filters.addView(autoApply, ap);
         root.addView(filters, Ui.matchWidth(this, 16));
 
         // Grid
@@ -130,6 +151,7 @@ public class MainActivity extends Activity {
         });
 
         loadGames();
+        AutoApply.start(this); // resumes Auto-apply if it's on (e.g. after an update)
         if (!prefs.getBoolean("seen_help", false)) {
             prefs.edit().putBoolean("seen_help", true).apply();
             Ui.showSetupHelp(this);

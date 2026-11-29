@@ -156,6 +156,45 @@ final class AdbClient implements Closeable, AdbShell {
         }
     }
 
+    /** Runs a long-lived command via "shell:" and passes its output on line by line. */
+    @Override
+    public synchronized void stream(String command, LineListener listener) throws IOException {
+        if (closed) throw new IOException("Connection closed");
+        int local = nextLocalId++;
+        send(A_OPEN, local, 0, ("shell:" + command + "\0").getBytes(StandardCharsets.UTF_8));
+        StringBuilder partial = new StringBuilder();
+        int remote = 0;
+        while (true) {
+            Msg m = read();
+            if (m.arg1 != local) continue;
+            switch (m.cmd) {
+                case A_OKAY:
+                    remote = m.arg0;
+                    break;
+                case A_WRTE:
+                    remote = m.arg0;
+                    partial.append(new String(m.data, StandardCharsets.UTF_8));
+                    send(A_OKAY, local, remote, null);
+                    int nl;
+                    while ((nl = partial.indexOf("\n")) >= 0) {
+                        String line = partial.substring(0, nl).trim();
+                        partial.delete(0, nl + 1);
+                        if (!listener.onLine(line)) {
+                            send(A_CLSE, local, remote, null);
+                            return;
+                        }
+                    }
+                    break;
+                case A_CLSE:
+                    if (remote == 0) throw new IOException("ADB refused to open a shell");
+                    send(A_CLSE, local, remote, null);
+                    return;
+                default:
+                    break;
+            }
+        }
+    }
+
     @Override
     public boolean isOpen() {
         return !closed && socket.isConnected() && !socket.isClosed();

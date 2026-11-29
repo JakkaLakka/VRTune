@@ -61,6 +61,15 @@
                 android:value="Reads frame-rate statistics every 30 seconds while a game the user launched is running" />
         </service>
 
+        <service
+            android:name=".AutoApply"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Optional, user-enabled: applies the user's saved per-game display settings when a game is opened from the system library" />
+        </service>
+
         <receiver
             android:name=".WirelessDebug$BootReceiver"
             android:exported="true">

@@ -96,7 +96,8 @@ final class Adb {
 
     /** Drops the connection while nothing needs it; the next command reconnects on its own. */
     private final Runnable idleClose = () -> worker.execute(() -> {
-        if (PerfMonitor.active || client == null) return;
+        // Recording or Auto-apply need settings to land instantly, so keep the connection ready for them.
+        if (PerfMonitor.active || AutoApply.running || client == null) return;
         client.close();
         client = null;
         if (state == State.CONNECTED) setState(State.IDLE, "Ready · connects when needed");
@@ -105,6 +106,27 @@ final class Adb {
     private void scheduleIdle() {
         main.removeCallbacks(idleClose);
         main.postDelayed(idleClose, IDLE_MS);
+    }
+
+    /**
+     * Opens a separate connection for a long-lived stream (Auto-apply), so it never blocks normal commands.
+     * Same order as the main connection: Wireless debugging if paired, otherwise legacy port 5555.
+     */
+    AdbShell openExtra() throws Exception {
+        if (isPaired()) {
+            int p = AdbDiscovery.findPort(ctx, AdbDiscovery.CONNECT, 4000);
+            if (p > 0) {
+                TlsAdb tls = TlsAdb.create(ctx);
+                try {
+                    if (tls.connect("127.0.0.1", p)) return tls;
+                } catch (Exception ignored) {
+                    // fall through to legacy
+                }
+                tls.close();
+            }
+        }
+        AdbKeys keys = AdbKeys.loadOrCreate(ctx.getFilesDir());
+        return AdbClient.connect("127.0.0.1", port(), keys, () -> { });
     }
 
     /** Drop the connection now (app backgrounded), so no socket or thread lingers. */
