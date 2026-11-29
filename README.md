@@ -25,6 +25,12 @@ These are Meta's documented system properties
 
 **Performance report (optional, off by default):** turn it on in a game's screen. While you play, VRTune reads the FPS stats the headset already logs, once every 30 seconds, and stops when the game closes. Nothing runs inside the game. Afterwards you see average FPS, time below target, dropped frames, GPU/CPU load and temperature, plus a one-tap suggestion (e.g. lower resolution one step).
 
+**Auto-tune:** after a session, the report's suggestion button changes the resolution one step and relaunches the game in one tap. Repeat after each play and it settles on the sharpest resolution the game can hold its frame rate at.
+
+**Profiles (backup and sharing):** *Profiles → Back up all my settings* makes a code you can copy and keep or send; *Restore from a code* brings settings back. *Share settings* on a game's screen makes a code for just that game. Codes are checked on import, so only the same safe settings the app allows can be applied.
+
+**Light on the headset:** when you're not using VRTune and no report is recording, it closes its connection to the headset after a minute and reconnects by itself when you use it again.
+
 **Updates:** VRTune checks this repo's Releases twice a day (or tap **Updates**). It downloads the new APK and opens the installer, and your profiles are kept.
 
 **About sharpening and anti-aliasing:** Quest has no documented system-wide sharpen or MSAA switch. The effective way to get a sharper, less jagged image is supersampling: raise *Render resolution* to 1.2x–1.5x and lower foveation. The app warns you when a combination is likely too heavy for the GPU.

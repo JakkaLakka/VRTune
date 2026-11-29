@@ -246,6 +246,60 @@ final class Ui {
         d.show();
     }
 
+    /** Shows a code in a read-only box with a Copy button (for backups and sharing). */
+    static void showCode(Activity a, String title, String message, String code) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(a, 20);
+        box.setPadding(p, dp(a, 8), p, 0);
+        box.addView(text(a, message, 14, R.color.text_dim, false));
+        EditText field = new EditText(a);
+        field.setText(code);
+        field.setKeyListener(null); // read-only but still selectable/copyable
+        field.setTextColor(color(a, R.color.text));
+        field.setBackgroundResource(R.drawable.field);
+        field.setTextSize(12);
+        field.setMaxLines(5);
+        field.setVerticalScrollBarEnabled(true);
+        box.addView(field, matchWidth(a, 12));
+        new AlertDialog.Builder(a, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(title)
+                .setView(box)
+                .setPositiveButton("Copy", (d, w) -> {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) a.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("VRTune", code));
+                        android.widget.Toast.makeText(a, "Copied", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    /** Asks the user to paste a code, then hands it to the callback. */
+    static void askCode(Activity a, String title, String message, java.util.function.Consumer<String> onCode) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(a, 20);
+        box.setPadding(p, dp(a, 8), p, 0);
+        box.addView(text(a, message, 14, R.color.text_dim, false));
+        EditText field = new EditText(a);
+        field.setHint("Paste the code here");
+        field.setTextColor(color(a, R.color.text));
+        field.setHintTextColor(color(a, R.color.text_dim));
+        field.setBackgroundResource(R.drawable.field);
+        field.setTextSize(12);
+        field.setMaxLines(5);
+        box.addView(field, matchWidth(a, 12));
+        new AlertDialog.Builder(a, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(title)
+                .setView(box)
+                .setPositiveButton("Use code", (d, w) -> onCode.accept(field.getText().toString()))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     static void askPort(Activity a, Adb adb) {
         EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -306,13 +360,15 @@ final class Ui {
             label.setText(message);
             int col;
             switch (state) {
-                case CONNECTED: col = R.color.good; break;
+                case CONNECTED:
+                case IDLE: col = R.color.good; break;
                 case CONNECTING: col = R.color.text_dim; break;
                 case WAITING_APPROVAL: col = R.color.warn; break;
                 default: col = R.color.bad;
             }
             dot.setTextColor(color(ctx, col));
-            boolean connected = state == Adb.State.CONNECTED;
+            // IDLE = connection parked to save power; it reconnects by itself on the next action.
+            boolean connected = state == Adb.State.CONNECTED || state == Adb.State.IDLE;
             connect.setVisibility(connected ? View.GONE : View.VISIBLE);
             connect.setEnabled(state == Adb.State.DISCONNECTED);
             pair.setVisibility(connected ? View.GONE : View.VISIBLE);

@@ -56,6 +56,9 @@ public final class PerfMonitor extends Service {
 
     // ---- service ----
 
+    /** True while a recording session is live, so the app knows not to drop the connection. */
+    static volatile boolean active;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<PerfStats.Sample> samples = new ArrayList<>();
     private String pkg, name;
@@ -83,6 +86,7 @@ public final class PerfMonitor extends Service {
         missing = 0;
         polls = 0;
         errors = 0;
+        active = true;
         goForeground();
         handler.removeCallbacksAndMessages(null);
         handler.postDelayed(this::poll, FIRST_POLL_MS);
@@ -193,6 +197,7 @@ public final class PerfMonitor extends Service {
         pkg = null;
         samples.clear();
         if (stop) {
+            active = false;
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
@@ -205,6 +210,7 @@ public final class PerfMonitor extends Service {
             PerfStats.Report r = PerfStats.report(samples);
             saveReport(this, pkg, r);
         }
+        active = false;
         super.onDestroy();
     }
 

@@ -59,8 +59,11 @@ public class MainActivity extends Activity {
         reset.setOnClickListener(v -> confirmResetAll());
         Button port = Ui.button(this, "Port", false);
         port.setOnClickListener(v -> Ui.askPort(this, Adb.get(this)));
+        Button profiles = Ui.button(this, "Profiles", false);
+        profiles.setOnClickListener(v -> showProfilesMenu());
         Button updates = Ui.button(this, "Updates", false);
         updates.setOnClickListener(v -> checkForUpdates(true));
+        header.addView(profiles, Ui.wrap(this, 10));
         header.addView(updates, Ui.wrap(this, 10));
         header.addView(reset, Ui.wrap(this, 10));
         header.addView(port);
@@ -174,6 +177,13 @@ public class MainActivity extends Activity {
         Adb.get(this).removeListener(status);
     }
 
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Backgrounded and not recording: drop the connection so VRTune uses nothing until reopened.
+        if (!PerfMonitor.active) Adb.get(this).goIdle();
+    }
+
     private void loadGames() {
         Context app = getApplicationContext();
         new Thread(() -> {
@@ -202,6 +212,36 @@ public class MainActivity extends Activity {
         } else {
             empty.setVisibility(View.GONE);
         }
+    }
+
+    private void showProfilesMenu() {
+        String[] items = {"Back up all my settings (make a code)", "Restore from a code"};
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Profiles")
+                .setItems(items, (d, which) -> {
+                    if (which == 0) {
+                        String code = Profiles.backupCode(this);
+                        if (code.isEmpty()) {
+                            Toast.makeText(this, "No saved settings to back up yet.", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Ui.showCode(this, "Backup code",
+                                "This code holds all your game settings. Copy it somewhere safe, or send it to a friend. "
+                                        + "Paste it into \"Restore\" to bring them back.", code);
+                    } else {
+                        Ui.askCode(this, "Restore settings",
+                                "Paste a VRTune backup or shared-settings code. Your existing profiles for other games are kept.",
+                                code -> {
+                                    Profiles.Result r = Profiles.restore(this, code);
+                                    Toast.makeText(this, r.error != null ? r.error
+                                            : "Restored " + r.imported + " game" + (r.imported == 1 ? "" : "s") + ".",
+                                            Toast.LENGTH_LONG).show();
+                                    if (r.imported > 0) { all.clear(); loadGames(); }
+                                });
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private void confirmResetAll() {

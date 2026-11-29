@@ -23,7 +23,10 @@ import io.github.muntashirakon.adb.AdbPairingRequiredException;
  * All work runs on one background thread; callbacks arrive on the main thread.
  */
 final class Adb {
-    enum State { DISCONNECTED, CONNECTING, WAITING_APPROVAL, CONNECTED }
+    enum State { DISCONNECTED, CONNECTING, WAITING_APPROVAL, CONNECTED, IDLE }
+
+    /** Close the connection after this long with nothing to do (Quest keeps panels "active", so we can't rely on onStop). */
+    private static final long IDLE_MS = 60_000;
 
     interface Callback<T> {
         void done(T result, Exception error);
@@ -91,10 +94,30 @@ final class Adb {
         listeners.remove(l);
     }
 
+    /** Drops the connection while nothing needs it; the next command reconnects on its own. */
+    private final Runnable idleClose = () -> worker.execute(() -> {
+        if (PerfMonitor.active || client == null) return;
+        client.close();
+        client = null;
+        if (state == State.CONNECTED) setState(State.IDLE, "Ready · connects when needed");
+    });
+
+    private void scheduleIdle() {
+        main.removeCallbacks(idleClose);
+        main.postDelayed(idleClose, IDLE_MS);
+    }
+
+    /** Drop the connection now (app backgrounded), so no socket or thread lingers. */
+    void goIdle() {
+        main.removeCallbacks(idleClose);
+        idleClose.run();
+    }
+
     void connect(Callback<Boolean> cb) {
         worker.execute(() -> {
             try {
                 ensureConnected();
+                scheduleIdle();
                 post(cb, true, null);
             } catch (Exception e) {
                 post(cb, false, e);
@@ -152,11 +175,14 @@ final class Adb {
 
     /** Runs commands in as few shell sessions as possible, joined with ';'. Returns combined output. */
     void run(List<String> commands, Callback<String> cb) {
+        main.removeCallbacks(idleClose);
         worker.execute(() -> {
             try {
                 post(cb, runSync(commands), null);
             } catch (Exception e) {
                 post(cb, null, e);
+            } finally {
+                scheduleIdle();
             }
         });
     }

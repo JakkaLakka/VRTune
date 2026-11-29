@@ -123,6 +123,13 @@ public class GameActivity extends Activity {
         if (profile != null) profile.save(this, pkg);
     }
 
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Backgrounded and not recording: drop the connection so VRTune uses nothing until reopened.
+        if (!PerfMonitor.active) Adb.get(this).goIdle();
+    }
+
     // ---- performance report ----
 
     private TextView reportHead, reportDetails, reportAdvice;
@@ -203,10 +210,14 @@ public class GameActivity extends Activity {
         int step = "heavy".equals(verdict) ? -1 : "headroom".equals(verdict) ? 1 : 0;
         if (step != 0) {
             reportApply.setVisibility(View.VISIBLE);
-            reportApply.setText(step < 0 ? "Apply suggestion: lower resolution one step" : "Apply suggestion: raise resolution one step");
+            reportApply.setText(step < 0
+                    ? "Auto-tune: lower resolution & replay"
+                    : "Auto-tune: raise resolution & replay");
             reportApply.setOnClickListener(v -> {
                 shiftResolution(step);
-                setResult("Resolution changed. Tap Apply & Launch to try it.", R.color.text_dim);
+                // One tap: apply the new resolution and relaunch, so the next report shows the effect.
+                // Keep tapping after each play and it converges on the best resolution this game can hold.
+                apply(true);
             });
         }
     }
@@ -376,14 +387,29 @@ public class GameActivity extends Activity {
         live.setOnClickListener(v -> checkLive());
         Button reset = Ui.button(this, "Reset all", false);
         reset.setOnClickListener(v -> resetAll());
+        Button share = Ui.button(this, "Share settings", false);
+        share.setOnClickListener(v -> {
+            profile.custom = custom.getText().toString();
+            profile.save(this, pkg);
+            String code = Profiles.shareCode(this, pkg);
+            if (code.isEmpty()) {
+                setResult("Nothing to share yet — set some options first.", R.color.warn);
+                return;
+            }
+            Ui.showCode(this, "Share " + name,
+                    "This code holds your settings for " + name + ". Send it to a friend; they paste it into "
+                            + "Profiles → Restore to get the same tuning.", code);
+        });
         row.addView(applyLaunch, Ui.wrap(this, 10));
         row.addView(applyOnly, Ui.wrap(this, 10));
         row.addView(live, Ui.wrap(this, 10));
         row.addView(reset, Ui.wrap(this, 10));
+        row.addView(share, Ui.wrap(this, 10));
         actionButtons.add(applyLaunch);
         actionButtons.add(applyOnly);
         actionButtons.add(live);
         actionButtons.add(reset);
+        actionButtons.add(share);
         bar.addView(row);
 
         result = Ui.text(this, "Changes save automatically.", 13, R.color.text_dim, false);
